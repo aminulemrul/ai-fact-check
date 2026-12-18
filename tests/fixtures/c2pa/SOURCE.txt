@@ -1,0 +1,1 @@
+Files in this folder come from https://github.com/contentauth/c2pa-rs (sdk/tests/fixtures), licensed MIT OR Apache-2.0.
