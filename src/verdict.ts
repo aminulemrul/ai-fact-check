@@ -1,6 +1,9 @@
 import { THRESHOLDS, EXPERIMENTAL_THRESHOLDS } from './config';
 import type { Band, Evidence, Verdict } from './types';
 
+/** Percent shown to people: never 0 or 100, because no check is certain. */
+export const shownPercent = (score: number): number => Math.min(98, Math.max(2, Math.round(score * 100)));
+
 /**
  * Combine metadata evidence and the model's chance-of-AI score (0–1, or null) into a verdict.
  * Strong metadata decides the band on its own (AI label beats camera signature);
@@ -13,7 +16,7 @@ export function decideVerdict(
 ): Verdict {
   const experimental = opts.experimental ?? false;
   const all = [...evidence];
-  const percent = aiScore === null ? null : Math.round(aiScore * 100);
+  const percent = aiScore === null ? null : shownPercent(aiScore);
   if (percent !== null) all.push({ strength: 'model', key: 'ev.model', params: { percent } });
 
   const strongAi = evidence.find((e) => e.strength === 'strong-ai');

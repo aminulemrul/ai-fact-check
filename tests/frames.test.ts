@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { frameTimes } from '../src/video/frames';
+import { frameTimes, fitSize } from '../src/video/frames';
 
 describe('frameTimes', () => {
   it('10 s video → 16 increasing times inside the video', () => {
@@ -25,5 +25,15 @@ describe('frameTimes', () => {
 
   it.each([0, -1, NaN, Infinity])('unusable duration %s → no frames', (d) => {
     expect(frameTimes(d, 16, 180)).toEqual([]);
+  });
+});
+
+describe('fitSize', () => {
+  it('caps the long side, keeping the shape', () => {
+    expect(fitSize(4000, 3000, 1024)).toEqual({ resizeWidth: 1024, resizeHeight: 768 });
+    expect(fitSize(2160, 3840, 1024)).toEqual({ resizeWidth: 576, resizeHeight: 1024 });
+  });
+  it('small images are not resized', () => {
+    expect(fitSize(800, 600, 1024)).toBeNull();
   });
 });

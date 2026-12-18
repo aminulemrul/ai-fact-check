@@ -20,6 +20,13 @@ describe('decideVerdict', () => {
     expect(v.percent).toBe(13);
   });
 
+  it('never shows 0% or 100% (no tool is certain): shown percent is kept within 2–98', () => {
+    expect(decideVerdict([], 0.9999).percent).toBe(98);
+    expect(decideVerdict([], 0.0001).percent).toBe(2);
+    expect(decideVerdict([], 0.0001).evidence).toContainEqual({ strength: 'model', key: 'ev.model', params: { percent: 2 } });
+    expect(decideVerdict([], 0.9999).band).toBe('ai');
+  });
+
   it('threshold edges: 0.40 unsure, 0.80 ai, 0.3999 real', () => {
     expect(decideVerdict([], 0.4).band).toBe('unsure');
     expect(decideVerdict([], 0.8).band).toBe('ai');

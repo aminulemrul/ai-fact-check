@@ -64,7 +64,8 @@ export async function c2paEvidence(file: File): Promise<Evidence[]> {
       c2paPromise = lib.createC2pa({ wasmSrc });
     }
     const c2pa = (await c2paPromise) as Parameters<typeof lib.Reader.fromBlob>[0];
-    const reader = await lib.Reader.fromBlob(c2pa, file.type || undefined, file);
+    // Never fetch a manifest from a URL inside the file: that would tell a third party someone is checking it.
+    const reader = await lib.Reader.fromBlob(c2pa, file.type || undefined, file, new lib.Context({ verify: { remoteManifestFetch: false } }));
     if (!reader) return [];
     try {
       return classifyManifestStore(await reader.manifestStore());

@@ -6,6 +6,11 @@ const AI_TOOLS = [
   'novelai', 'leonardo', 'ideogram', 'flux', 'gemini', 'chatgpt',
 ];
 
+const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** Whole-word match, so "Imagenomic" doesn't count as Imagen. */
+const wordMatch = (text: string, word: string) =>
+  new RegExp(`(^|[^\\p{L}\\p{N}])${escRe(word)}($|[^\\p{L}])`, 'iu').test(text);
+
 function str(v: unknown): string | undefined {
   if (typeof v === 'string') return v.trim() || undefined;
   if (v && typeof v === 'object' && 'value' in v && typeof (v as { value: unknown }).value === 'string') {
@@ -20,11 +25,12 @@ export function classifyTags(tags: Record<string, unknown> | null): Evidence[] {
   const ev: Evidence[] = [];
 
   const source = str(tags.DigitalSourceType);
-  if (source && /trainedAlgorithmicMedia$/i.test(source)) ev.push({ strength: 'strong-ai', key: 'ev.iptcAi' });
+  if (source && /compositeWithTrainedAlgorithmicMedia$/i.test(source)) ev.push({ strength: 'strong-ai', key: 'ev.iptcAiEdit' });
+  else if (source && /(^|\/)trainedAlgorithmicMedia$/i.test(source)) ev.push({ strength: 'strong-ai', key: 'ev.iptcAi' });
 
   for (const field of ['Software', 'CreatorTool']) {
     const tool = str(tags[field]);
-    if (tool && AI_TOOLS.some((t) => tool.toLowerCase().includes(t))) {
+    if (tool && AI_TOOLS.some((t) => wordMatch(tool, t))) {
       ev.push({ strength: 'strong-ai', key: 'ev.aiSoftware', params: { tool } });
       break;
     }

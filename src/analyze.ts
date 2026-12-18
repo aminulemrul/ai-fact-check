@@ -1,5 +1,5 @@
 import { LIMITS, MODEL_EXPERIMENTAL } from './config';
-import { decideVerdict } from './verdict';
+import { decideVerdict, shownPercent } from './verdict';
 import type { Evidence, Verdict } from './types';
 
 export interface AnalyzeDeps {
@@ -65,10 +65,13 @@ export async function analyzeFile(file: File, deps: AnalyzeDeps, signal: AbortSi
     }
     evidence.push(...(await c2paP));
     frames = [];
+    const raw: number[] = [];
     for (const { time, bitmap } of grabbed) {
       signal.throwIfAborted();
       try {
-        frames.push({ time, percent: Math.round((await deps.scoreImage(bitmap)) * 100) });
+        const score = await deps.scoreImage(bitmap);
+        raw.push(score);
+        frames.push({ time, percent: shownPercent(score) });
       } catch (e) {
         console.warn('model failed', e);
         modelFailed = true;
@@ -77,7 +80,7 @@ export async function analyzeFile(file: File, deps: AnalyzeDeps, signal: AbortSi
       }
     }
     if (!modelFailed && frames.length) {
-      aiScore = frames.reduce((a, f) => a + f.percent, 0) / frames.length / 100;
+      aiScore = raw.reduce((a, b) => a + b, 0) / raw.length;
       evidence.push({ strength: 'neutral', key: 'ev.videoMax', params: { percent: Math.max(...frames.map((f) => f.percent)), frames: frames.length } });
     }
   }

@@ -7,9 +7,10 @@ describe('classifyTags', () => {
     expect(ev).toContainEqual({ strength: 'strong-ai', key: 'ev.iptcAi' });
   });
 
-  it('compositeWithTrainedAlgorithmicMedia → strong AI', () => {
+  it('compositeWithTrainedAlgorithmicMedia (phone AI eraser / Magic Editor) → "parts edited with AI", not "made by AI"', () => {
     const ev = classifyTags({ DigitalSourceType: 'http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia' });
-    expect(ev).toContainEqual({ strength: 'strong-ai', key: 'ev.iptcAi' });
+    expect(ev).toContainEqual({ strength: 'strong-ai', key: 'ev.iptcAiEdit' });
+    expect(ev.some((e) => e.key === 'ev.iptcAi')).toBe(false);
   });
 
   it('Software naming an AI tool → strong AI with the tool name', () => {
@@ -22,6 +23,10 @@ describe('classifyTags', () => {
       expect(classifyTags({ CreatorTool: tool })).toContainEqual({ strength: 'strong-ai', key: 'ev.aiSoftware', params: { tool } });
     },
   );
+
+  it.each(['Imagenomic Portraiture 3', 'Fluxus Editor', 'Geminiani Photo'])('"%s" (not an AI tool) is not matched by a substring', (tool) => {
+    expect(classifyTags({ Software: tool }).some((e) => e.key === 'ev.aiSoftware')).toBe(false);
+  });
 
   it('camera make/model → weak real evidence', () => {
     expect(classifyTags({ Make: 'Samsung', Model: 'SM-S918B', ExposureTime: 0.01 })).toEqual([

@@ -6,7 +6,7 @@ import { render, type View } from './ui/render';
 import { analyzeFile, type AnalyzeDeps } from './analyze';
 import { metadataEvidence } from './metadata/exif';
 import { c2paEvidence } from './metadata/c2pa';
-import { extractFrames } from './video/frames';
+import { extractFrames, fitSize, MAX_SIDE } from './video/frames';
 import { loadDetector, scoreImage } from './model/detector';
 import { MODEL_DOWNLOAD_MB } from './config';
 
@@ -59,7 +59,15 @@ async function check(file: File) {
   const deps: AnalyzeDeps = {
     metadataEvidence,
     c2paEvidence,
-    decodeImage: (f) => createImageBitmap(f),
+    decodeImage: async (f) => {
+      // Shrink big photos right away: the model looks at ~224 px, full size only costs memory.
+      const full = await createImageBitmap(f);
+      const fit = fitSize(full.width, full.height, MAX_SIDE);
+      if (!fit) return full;
+      const small = await createImageBitmap(full, { ...fit, resizeQuality: 'high' });
+      full.close();
+      return small;
+    },
     extractFrames: async (f, signal, count, max) => {
       const frames = await extractFrames(f, signal, count, max);
       framesTotal = frames.length;
@@ -83,7 +91,7 @@ async function check(file: File) {
     if (ac.signal.aborted) return; // a newer file took over
     show({ s: 'result', file, previewUrl, result, frameThumbs: thumbs });
   } catch (e) {
-    if ((e as Error).name === 'AbortError') return;
+    if (ac.signal.aborted || (e as Error).name === 'AbortError') return;
     console.error(e);
     show({ s: 'result', file, previewUrl, result: { error: 'err.unreadable' } });
   }

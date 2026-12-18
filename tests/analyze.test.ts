@@ -60,6 +60,16 @@ describe('analyzeFile', () => {
     expect(d.metadataEvidence).not.toHaveBeenCalled();
   });
 
+  it('video frame percents are also kept within 2–98, the mean uses the raw scores', async () => {
+    const scores = [0, 1];
+    const d = deps({ extractFrames: vi.fn(async () => scores.map((_, i) => ({ time: i, bitmap }))), scoreImage: vi.fn(async () => scores.shift()!) });
+    const r = await analyzeFile(file('v.mp4', 'video/mp4'), d, signal);
+    if ('error' in r) throw new Error('unexpected error');
+    expect(r.frames!.map((f) => f.percent)).toEqual([2, 98]);
+    expect(r.percent).toBe(50);
+    expect(r.evidence).toContainEqual({ strength: 'neutral', key: 'ev.videoMax', params: { percent: 98, frames: 2 } });
+  });
+
   it('video the browser cannot play → err.unreadable', async () => {
     const d = deps({ extractFrames: vi.fn(async () => { throw new Error('video-unreadable'); }) });
     expect(await analyzeFile(file('v.mov', 'video/quicktime'), d, signal)).toEqual({ error: 'err.unreadable' });

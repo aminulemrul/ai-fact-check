@@ -5,6 +5,16 @@ export function frameTimes(duration: number, count: number, maxSeconds: number):
   return Array.from({ length: count }, (_, i) => ((i + 0.5) * d) / count);
 }
 
+/** Size to pass to createImageBitmap so the long side is at most `max` px; null when already small. */
+export function fitSize(w: number, h: number, max: number): { resizeWidth: number; resizeHeight: number } | null {
+  if (Math.max(w, h) <= max) return null;
+  const k = max / Math.max(w, h);
+  return { resizeWidth: Math.round(w * k), resizeHeight: Math.round(h * k) };
+}
+
+/** The model looks at ~224 px; anything above this only costs memory. */
+export const MAX_SIDE = 1024;
+
 function once(el: HTMLVideoElement, event: string, signal: AbortSignal, ms = 15000): Promise<void> {
   return new Promise((resolve, reject) => {
     const done = (fn: () => void) => () => {
@@ -32,6 +42,7 @@ export async function extractFrames(
   maxSeconds: number,
 ): Promise<{ time: number; bitmap: ImageBitmap }[]> {
   const url = URL.createObjectURL(file);
+  const frames: { time: number; bitmap: ImageBitmap }[] = [];
   const video = document.createElement('video');
   video.muted = true;
   video.playsInline = true;
@@ -42,14 +53,17 @@ export async function extractFrames(
     await meta;
     const times = frameTimes(video.duration, count, maxSeconds);
     if (!times.length || !video.videoWidth) throw new Error('video-unreadable');
-    const frames: { time: number; bitmap: ImageBitmap }[] = [];
     for (const time of times) {
       const seeked = once(video, 'seeked', signal);
       video.currentTime = time;
       await seeked;
-      frames.push({ time, bitmap: await createImageBitmap(video) });
+      const fit = fitSize(video.videoWidth, video.videoHeight, MAX_SIDE);
+      frames.push({ time, bitmap: await createImageBitmap(video, fit ? { ...fit, resizeQuality: 'high' } : {}) });
     }
     return frames;
+  } catch (e) {
+    frames.forEach((f) => f.bitmap.close());
+    throw e;
   } finally {
     video.removeAttribute('src');
     video.load();

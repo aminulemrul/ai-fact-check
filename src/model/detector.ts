@@ -4,12 +4,26 @@ let worker: Worker | null = null;
 let ready: Promise<void> | null = null;
 let nextId = 1;
 const pending = new Map<number, { resolve: (v: number) => void; reject: (e: Error) => void }>();
+let loadReject: ((e: Error) => void) | null = null;
 let progressCb: ((loaded: number, total: number) => void) | null = null;
 
 function getWorker(): Worker {
   if (worker) return worker;
-  worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
-  worker.onmessage = (e: MessageEvent<WorkerOut>) => {
+  const w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+  worker = w;
+  // Worker failed to load or died: fail everything waiting on it, and start fresh next time.
+  w.onerror = (e) => {
+    const err = new Error('detector worker crashed: ' + ((e as ErrorEvent).message || 'unknown'));
+    w.terminate();
+    if (worker === w) worker = null;
+    ready = null;
+    loadReject?.(err);
+    loadReject = null;
+    for (const p of pending.values()) p.reject(err);
+    pending.clear();
+  };
+  w.onmessageerror = w.onerror as never;
+  w.onmessage = (e: MessageEvent<WorkerOut>) => {
     const m = e.data;
     if (m.type === 'progress') progressCb?.(m.loaded, m.total);
     else if (m.type === 'score' || m.type === 'error') {
@@ -19,7 +33,7 @@ function getWorker(): Worker {
       else p?.reject(new Error(m.message));
     }
   };
-  return worker;
+  return w;
 }
 
 /** Download (first time) and start the model. Rejects on failure; calling again retries. */
@@ -28,6 +42,7 @@ export function loadDetector(onProgress: (loadedBytes: number, totalBytes: numbe
   if (ready) return ready;
   const w = getWorker();
   ready = new Promise<void>((resolve, reject) => {
+    loadReject = reject;
     const onMsg = (e: MessageEvent<WorkerOut>) => {
       if (e.data.type === 'ready') { w.removeEventListener('message', onMsg); resolve(); }
       if (e.data.type === 'load-error') { w.removeEventListener('message', onMsg); ready = null; reject(new Error(e.data.message)); }

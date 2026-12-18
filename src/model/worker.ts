@@ -3,7 +3,12 @@ import { pipeline, env, RawImage, type ImageClassificationPipeline } from '@hugg
 import { MODELS } from '../config';
 import { aiProbFromOutput, fixProcessor, type LabelScore } from './labels';
 
+// Serve ONNX Runtime from this site, not from cdn.jsdelivr.net (Transformers.js' default).
+import ortWasm from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url';
+import ortMjs from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url';
+
 env.allowLocalModels = false;
+env.backends.onnx.wasm!.wasmPaths = { wasm: new URL(ortWasm, self.location.href).href, mjs: new URL(ortMjs, self.location.href).href };
 
 export type WorkerIn = { type: 'load' } | { type: 'score'; id: number; image: ImageBitmap };
 export type WorkerOut =
