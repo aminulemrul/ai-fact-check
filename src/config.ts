@@ -2,7 +2,8 @@
 export const THRESHOLDS = { ai: 0.8, real: 0.4 };
 /** Used instead of THRESHOLDS when the model is marked experimental (wider "Unsure"). */
 export const EXPERIMENTAL_THRESHOLDS = { ai: 0.9, real: 0.25 };
-export const MODEL_EXPERIMENTAL = false;
+/** true: sample test (README) showed < 75% on photo-realistic AI images, so the model score is labelled experimental. */
+export const MODEL_EXPERIMENTAL = true;
 
 export const LIMITS = {
   videoMaxBytes: 300 * 1024 * 1024,
@@ -16,6 +17,6 @@ export interface ModelConfig {
   dtype: 'fp32' | 'fp16' | 'q8' | 'int8' | 'uint8' | 'q4' | 'bnb4' | 'q4f16';
 }
 
-export const MODELS: ModelConfig[] = [
-  { id: 'onnx-community/CommunityForensics-DeepfakeDet-ViT-ONNX', dtype: 'fp16' },
-];
+/** Chosen with scripts/eval.mjs (see README). Download is ~163 MB, cached by the browser after the first visit. */
+export const MODELS: ModelConfig[] = [{ id: 'amrita-detectly/detect-ai-image-v1', dtype: 'q8' }];
+export const MODEL_DOWNLOAD_MB = 163;
